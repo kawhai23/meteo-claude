@@ -80,4 +80,4 @@ Rispondi con questo JSON esatto (niente altro):
   }
 });
 
-app.listen(3000, () => console.log('Server attivo su http://localhost:3000'));s
+app.listen(3000, () => console.log('Server attivo su http://localhost:3000'));
