@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meteo AI 7 Giorni</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      padding: 20px;
+      color: white;
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 0 24px;
+    }
+
+    header h1 { font-size: 28px; letter-spacing: 2px; margin-bottom: 20px; }
+
+    .search {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    input {
+      padding: 12px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 30px;
+      background: rgba(255,255,255,0.15);
+      color: white;
+      outline: none;
+      width: 220px;
+    }
+
+    input::placeholder { color: rgba(255,255,255,0.5); }
+
+    button {
+      padding: 12px 24px;
+      background: #e94560;
+      color: white;
+      border: none;
+      border-radius: 30px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover { background: #c73652; }
+
+    #app { max-width: 1000px; margin: 0 auto; }
+
+    .citta-titolo {
+      text-align: center;
+      font-size: 22px;
+      margin: 20px 0 16px;
+      opacity: 0.8;
+    }
+
+    /* SETTIMANA */
+    .settimana {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .giorno-card {
+      background: rgba(255,255,255,0.08);
+      border: 2px solid transparent;
+      border-radius: 16px;
+      padding: 14px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .giorno-card:hover { background: rgba(255,255,255,0.14); }
+    .giorno-card.attivo { border-color: #e94560; background: rgba(233,69,96,0.15); }
+
+    .giorno-card .nome { font-size: 12px; opacity: 0.6; margin-bottom: 6px; }
+    .giorno-card .icona-g { font-size: 28px; margin-bottom: 6px; }
+    .giorno-card .temp-range { font-size: 13px; }
+    .giorno-card .temp-max { font-weight: bold; }
+    .giorno-card .temp-min { opacity: 0.5; }
+
+    /* DETTAGLIO GIORNO */
+    .dettaglio-giorno {
+      background: rgba(255,255,255,0.06);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .dettaglio-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .dettaglio-header .icona-big { font-size: 60px; }
+
+    .dettaglio-header .info h2 { font-size: 22px; }
+    .dettaglio-header .info p { opacity: 0.6; text-transform: capitalize; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat .label { font-size: 11px; opacity: 0.5; margin-bottom: 4px; }
+    .stat .val { font-size: 20px; font-weight: bold; }
+
+    /* ORE */
+    .ore-titolo { font-size: 14px; opacity: 0.6; margin-bottom: 12px; }
+
+    .ore-scroll {
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .ore-lista {
+      display: flex;
+      gap: 10px;
+      width: max-content;
+    }
+
+    .ora-card {
+      background: rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      min-width: 70px;
+    }
+
+    .ora-card .ora { font-size: 12px; opacity: 0.5; margin-bottom: 6px; }
+    .ora-card .icona-o { font-size: 22px; margin-bottom: 6px; }
+    .ora-card .temp-o { font-size: 16px; font-weight: bold; }
+    .ora-card .pioggia { font-size: 11px; opacity: 0.5; margin-top: 4px; }
+
+    .loading { text-align: center; padding: 40px; opacity: 0.6; font-style: italic; }
+    .errore { text-align: center; padding: 40px; color: #e94560; }
+
+    @media (max-width: 600px) {
+      .settimana { grid-template-columns: repeat(4, 1fr); }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌍 Meteo </h1>
+  <div class="search">
+    <input id="città" type="text" placeholder="Cerca una città..." value="Roma">
+    <button onclick="cercaMeteo()">Cerca</button>
+  </div>
+</header>
+
+<div id="app"></div>
+
+<script>
+  const icone = {
+    'soleggiato': '☀️',
+    'nuvoloso': '☁️',
+    'pioggia': '🌧️',
+    'temporale': '⛈️',
+    'neve': '❄️',
+    'nebbia': '🌫️',
+    'parzialmente nuvoloso': '⛅'
+  };
+
+  let datiGlobali = null;
+  let giornoAttivo = 0;
+
+  async function cercaMeteo() {
+    const city = document.getElementById('città').value;
+    const app = document.getElementById('app');
+    app.innerHTML = '<div class="loading">⏳ Caricamento previsioni 7 giorni...</div>';
+
+    const res = await fetch(`/meteo?city=${encodeURIComponent(city)}`);
+    const d = await res.json();
+
+    if (d.error) {
+      app.innerHTML = `<div class="errore">❌ ${d.error}</div>`;
+      return;
+    }
+
+    datiGlobali = d;
+    giornoAttivo = 0;
+    renderApp();
+  }
+
+  function renderApp() {
+    const d = datiGlobali;
+    const app = document.getElementById('app');
+
+    const settimanaHTML = d.giorni.map((g, i) => `
+      <div class="giorno-card ${i === giornoAttivo ? 'attivo' : ''}" onclick="selezionaGiorno(${i})">
+        <div class="nome">${g.data.split(' ')[0]}</div>
+        <div class="icona-g">${icone[g.condizione] || '🌡️'}</div>
+        <div class="temp-range">
+          <span class="temp-max">${g.temp_max}°</span>
+          <span class="temp-min"> / ${g.temp_min}°</span>
+        </div>
+      </div>
+    `).join('');
+
+    const g = d.giorni[giornoAttivo];
+
+    const oreHTML = (g.ore || []).map(o => `
+      <div class="ora-card">
+        <div class="ora">${o.ora}</div>
+        <div class="icona-o">${icone[o.condizione] || '🌡️'}</div>
+        <div class="temp-o">${o.temp}°</div>
+        <div class="pioggia">${o.pioggia}% 💧</div>
+      </div>
+    `).join('');
+
+    app.innerHTML = `
+      <div class="citta-titolo">📍 ${d.citta}</div>
+
+      <div class="settimana">${settimanaHTML}</div>
+
+      <div class="dettaglio-giorno">
+        <div class="dettaglio-header">
+          <div class="icona-big">${icone[g.condizione] || '🌡️'}</div>
+          <div class="info">
+            <h2>${g.data}</h2>
+            <p>${g.condizione}</p>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="label">🌡️ Max</div>
+            <div class="val">${g.temp_max}°C</div>
+          </div>
+          <div class="stat">
+            <div class="label">🌡️ Min</div>
+            <div class="val">${g.temp_min}°C</div>
+          </div>
+          <div class="stat">
+            <div class="label">💧 Umidità</div>
+            <div class="val">${g.umidita}%</div>
+          </div>
+          <div class="stat">
+            <div class="label">💨 Vento</div>
+            <div class="val">${g.vento} km/h</div>
+          </div>
+        </div>
+
+        <div class="ore-titolo">Previsioni ora per ora</div>
+        <div class="ore-scroll">
+          <div class="ore-lista">${oreHTML}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function selezionaGiorno(i) {
+    giornoAttivo = i;
+    renderApp();
+  }
+
+  document.getElementById('città').addEventListener('keydown', e => {
+    if (e.key === 'Enter') cercaMeteo();
+  });
+</script>
+</body>
+</html>
